@@ -146,7 +146,7 @@ async function parsePDF(file) {
   let lastError = null;
   
   try {
-    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false });
     pdf = await loadingTask.promise;
   } catch (error) {
     logger.warn('DocumentParser', 'PDF parsing failed with current worker, trying fallback CDNs', error);
@@ -159,7 +159,7 @@ async function parsePDF(file) {
         logger.info('DocumentParser', 'Switching PDF worker to:', cdnUrl);
         pdfjsLib.GlobalWorkerOptions.workerSrc = cdnUrl;
         
-        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false });
         pdf = await loadingTask.promise;
         
         lastError = null;
