@@ -32,6 +32,14 @@ const ALLOWED_HOSTS = [
   'api.stability.ai'
 ];
 
+export function isAllowedHost(host) {
+  return host.endsWith('.openai.azure.com') || ALLOWED_HOSTS.some(allowed =>
+    host === allowed ||
+    (host.endsWith('.' + allowed) &&
+      !host.slice(0, -allowed.length - 1).includes('.'))
+  );
+}
+
 /**
  * 内存速率限制器
  * 以客户端真实 IP 为键，记录时间窗口内的请求次数。
@@ -193,15 +201,7 @@ export async function onRequest(context) {
 
     try {
       const targetHost = new URL(url).hostname;
-      const isAllowed  = ALLOWED_HOSTS.some(allowed =>
-        targetHost === allowed ||
-        (targetHost.endsWith('.' + allowed) &&
-         !targetHost.slice(0, -allowed.length - 1).includes('.'))
-      );
-
-      const isAzure = targetHost.endsWith('.openai.azure.com');
-
-      if (!isAllowed && !isAzure) {
+      if (!isAllowedHost(targetHost)) {
         console.warn(`[${requestId}] [Security Alert] Blocked request to unauthorized host: ${targetHost}`);
         return jsonResponse({
           error:   'Forbidden',

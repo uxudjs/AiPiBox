@@ -1,13 +1,13 @@
 /**
- * �ϋ)�w
- * ( Canvas API ��G�L:�)>�(ϋ)
+ * 图片压缩工具
+ * 使用 Canvas API 缩放图片并输出 JPEG。
  */
 
 /**
- * �)�χ�
- * @param {File} file - ��)��χ�
- * @param {object} options - �)	y
- * @returns {Promise<string>} �)� Data URL
+ * 压缩图片文件
+ * @param {File} file - 待压缩的图片文件
+ * @param {object} options - 最大宽度、最大高度和输出质量
+ * @returns {Promise<string>} JPEG Data URL
  */
 export const compressImage = (file, options = {}) => {
   const {

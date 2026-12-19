@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 文件上传魔术字节校验 — Prove-It 测试
  *

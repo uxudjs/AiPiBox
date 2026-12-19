@@ -1,6 +1,6 @@
 /**
- * þÏÂpMnb
- * Ð›¨‡	éz/Î<bÊ{Âp‚epÐ:ÍüûpI	„‚Ÿý
+ * å›¾åƒç”Ÿæˆå‚æ•°é¢æ¿
+ * ç®¡ç†åˆ†è¾¨çŽ‡ã€é£Žæ ¼å’Œå…¶ä»–å›¾åƒç”Ÿæˆå‚æ•°ã€‚
  */
 
 import React, { useState } from 'react';
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 /**
- * þÏÂpbÄö
+ * å›¾åƒå‚æ•°é¢æ¿ç»„ä»¶
  */
 const ParameterPanel = () => {
   const { t } = useTranslation();
@@ -43,7 +43,7 @@ const ParameterPanel = () => {
   ];
 
   /**
-   * 2Ó&þ„	éÉF
+   * æ¸²æŸ“å‚æ•°é€‰æ‹©èœå•
    */
   const renderDropdown = (id, label, options, currentValue, onSelect, Icon) => {
     const isOpen = openDropdown === id;
@@ -106,7 +106,7 @@ const ParameterPanel = () => {
   };
 
   /**
-   * 2ÓÑ¨a‚h
+   * æ¸²æŸ“å¸¦å•ä½çš„å‚æ•°æ»‘å—
    */
   const Slider = ({ label, icon: Icon, value, min, max, step, onChange, unit = '' }) => (
     <div className="space-y-3 select-none">

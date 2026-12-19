@@ -5,64 +5,30 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Cpu, Settings as SettingsIcon, Shield, Globe, Search, MessageSquare, ChevronRight, ChevronDown, Check, Trash2, Plus, RefreshCw, AlertCircle, Brain, Camera, Sparkles, Edit2, Info, RotateCcw, BookOpen, Activity, Clock, LogOut, Image as ImageIcon, HelpCircle } from 'lucide-react';
+import {
+  X, Cpu, Settings as SettingsIcon, Shield, Globe, Search, MessageSquare, ChevronRight,
+  ChevronDown, Check, Trash2, AlertCircle, BookOpen, Activity, Clock, LogOut, HelpCircle,
+} from 'lucide-react';
 import { cn } from '../../utils/cn';
 import KnowledgeBaseSettings from './KnowledgeBaseSettings';
 import SystemLogs from './SystemLogs';
-import VirtualList from '../ui/VirtualList';
 import ModelSelector from './ModelSelector';
 import Switch from '../ui/Switch';
-import SyncStatusIndicator from '../sync/SyncStatusIndicator';
+import { ProviderList, ProviderEditor } from './ProviderSettings';
+import ProviderModels from './ProviderModels';
+import ModelEditor from './ModelEditor';
+import CloudSyncSettings from './CloudSyncSettings';
+import ConversationSettings from './ConversationSettings';
 import HelpGuide from './HelpGuide';
 import { useTranslation } from '../../i18n';
-import { useConfigStore } from '../../store/useConfigStore';
-import { ALIYUN_REGIONS, getAliyunRegionUrl } from '../../store/useConfigStore';
+import { useConfigStore, getAliyunRegionUrl } from '../../store/useConfigStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { useChatStore } from '../../store/useChatStore';
 import { clearAllData } from '../../db';
 import { syncService } from '../../services/syncService';
 import { testConnection, fetchModels } from '../../services/aiService';
 import { logger } from '../../services/logger';
-import { inferModelDisplayName } from '../../utils/modelNameInference';
-import { getProxyApiUrl, getSyncApiUrl } from '../../utils/envDetect';
+import { getProxyApiUrl } from '../../utils/envDetect';
 import { useKnowledgeBaseStore } from '../../store/useKnowledgeBaseStore';
-
-/**
- * AI 提供商视觉品牌配色映射
- */
-const PROVIDER_BRAND_COLORS = {
-  'openai': { bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', ring: 'ring-emerald-500/20' },
-  'anthropic': { bg: 'bg-purple-500/10', text: 'text-purple-600 dark:text-purple-400', ring: 'ring-purple-500/20' },
-  'google': { bg: 'bg-blue-500/10', text: 'text-blue-600 dark:text-blue-400', ring: 'ring-blue-500/20' },
-  'gemini': { bg: 'bg-blue-500/10', text: 'text-blue-600 dark:text-blue-400', ring: 'ring-blue-500/20' },
-  'ollama': { bg: 'bg-slate-500/10', text: 'text-slate-600 dark:text-slate-400', ring: 'ring-slate-500/20' },
-  'deepseek': { bg: 'bg-cyan-500/10', text: 'text-cyan-600 dark:text-cyan-400', ring: 'ring-cyan-500/20' },
-  'siliconflow': { bg: 'bg-indigo-500/10', text: 'text-indigo-600 dark:text-indigo-400', ring: 'ring-indigo-500/20' },
-  'openrouter': { bg: 'bg-violet-500/10', text: 'text-violet-600 dark:text-violet-400', ring: 'ring-violet-500/20' },
-  'mistral': { bg: 'bg-orange-500/10', text: 'text-orange-600 dark:text-orange-400', ring: 'ring-orange-500/20' },
-  'groq': { bg: 'bg-yellow-500/10', text: 'text-yellow-600 dark:text-yellow-500', ring: 'ring-yellow-500/20' },
-  'perplexity': { bg: 'bg-teal-500/10', text: 'text-teal-600 dark:text-teal-400', ring: 'ring-teal-500/20' },
-  'xai': { bg: 'bg-rose-500/10', text: 'text-rose-600 dark:text-rose-400', ring: 'ring-rose-500/20' },
-  'aliyun': { bg: 'bg-blue-600/10', text: 'text-blue-700 dark:text-blue-400', ring: 'ring-blue-600/20' },
-  'chatglm': { bg: 'bg-green-500/10', text: 'text-green-600 dark:text-green-400', ring: 'ring-green-500/20' },
-  'volcengine': { bg: 'bg-red-500/10', text: 'text-red-600 dark:text-red-400', ring: 'ring-red-500/20' },
-  'azure': { bg: 'bg-sky-500/10', text: 'text-sky-600 dark:text-sky-400', ring: 'ring-sky-500/20' },
-  'lmstudio': { bg: 'bg-amber-500/10', text: 'text-amber-600 dark:text-amber-400', ring: 'ring-amber-500/20' },
-};
-
-/**
- * 获取提供商对应的视觉风格颜色
- * @param {string} providerId - 提供商 ID
- * @returns {object} 包含样式类名的对象
- */
-const getProviderColors = (providerId) => {
-  const id = String(providerId).toLowerCase();
-  return PROVIDER_BRAND_COLORS[id] || { 
-    bg: 'bg-accent', 
-    text: 'text-muted-foreground',
-    ring: 'ring-border'
-  };
-};
 
 /**
  * 设置模态框组件
@@ -133,18 +99,6 @@ const SettingsModal = ({ isOpen, onClose, initialTab = 'llm' }) => {
     }
   }, [isOpen]);
 
-  const formatNumberWithCommas = (num) => {
-    if (!num && num !== 0) return '';
-    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  };
-  
-  const parseFormattedNumber = (str) => {
-    if (!str) return undefined;
-    const cleanedStr = str.replace(/,/g, '');
-    const num = parseInt(cleanedStr, 10);
-    return isNaN(num) || num < 0 ? undefined : num;
-  };
-  
   const [openGeneralDropdown, setOpenGeneralDropdown] = useState(null);
   const [openSearchDropdown, setOpenSearchDropdown] = useState(false);
   
@@ -702,476 +656,44 @@ const SettingsModal = ({ isOpen, onClose, initialTab = 'llm' }) => {
             )}
           >
             {activeTab === 'llm' && !editingProvider && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">{t('settings.llm.title')}</h3>
-                  <button 
-                    onClick={() => {
-                      const newProvider = { id: `custom-${Date.now()}`, name: t('inputArea.unnamedProvider'), baseUrl: '', apiKey: '', enabled: true, models: [], format: 'openai' };
-                      updateLocalConfig('providers', [...providers, newProvider]);
-                    }}
-                    className="flex items-center gap-1 text-xs text-primary hover:underline"
-                  >
-                    <Plus className="w-3 h-3" /> {t('settings.llm.addCustom')}
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {providers.map(p => (
-                    <div key={p.id} className="relative group">
-                      <button
-                        onClick={() => setEditingProvider(p)}
-                        className={cn(
-                          "w-full flex items-center justify-between p-4 rounded-xl border bg-card hover:border-primary/50 transition-all hover:shadow-md text-left",
-                          p.apiKey && "border-primary/30"
-                        )}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={cn(
-                              "w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold",
-                              p.apiKey ? getProviderColors(p.id).bg : "bg-accent",
-                              p.apiKey ? getProviderColors(p.id).text : "text-muted-foreground"
-                          )}>
-                            {String(p.name || '?').charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="font-medium text-sm">{p.name}</div>
-                            <div className="text-[10px] text-muted-foreground truncate max-w-[120px]">
-                              {p.apiKey ? t('settings.llm.modelsCount', { count: p.models?.length || 0 }) : t('settings.llm.notConfigured')}
-                            </div>
-                          </div>
-                        </div>
-                        {p.apiKey && <Check className="w-4 h-4 text-green-500" />}
-                      </button>
-                      {p.id.startsWith('custom-') && (
-                        <button 
-                          onClick={(e) => { 
-                            e.stopPropagation(); 
-                            updateLocalConfig('providers', providers.filter(pr => pr.id !== p.id));
-                          }}
-                          className="absolute -top-2 -right-2 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <ProviderList
+                t={t}
+                providers={providers}
+                setEditingProvider={setEditingProvider}
+                updateLocalConfig={updateLocalConfig}
+              />
             )}
 
             {activeTab === 'llm' && editingProvider && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
-                <div className="flex items-center justify-between border-b pb-4">
-                   <div className="flex items-center gap-4">
-                      <div className={cn(
-                        "w-12 h-12 rounded-xl flex items-center justify-center font-bold text-xl",
-                        getProviderColors(editingProvider.id).bg,
-                        getProviderColors(editingProvider.id).text
-                      )}>
-                        {String(editingProvider.name || '?').charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <input 
-                            type="text" 
-                            value={editingProvider.name}
-                            onChange={(e) => {
-                              const name = e.target.value;
-                              const updatedProviders = providers.map(p => p.id === editingProvider.id ? { ...p, name } : p);
-                              updateLocalConfig('providers', updatedProviders);
-                              setEditingProvider(prev => ({ ...prev, name }));
-                            }}
-                            className="font-bold bg-transparent border-none focus:ring-0 p-0 w-32"
-                          />
-                          <h3 className="font-bold">{t('settings.llm.configuration')}</h3>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{t('settings.llm.customConfigHint')}</p>
-                      </div>
-                   </div>
-                   <button 
-                    onClick={() => {
-                      setEditingProvider(null);
-                      setModelSearchQuery(''); 
-                    }}
-                    className="text-sm text-primary hover:underline"
-                   >
-                    {t('settings.llm.backToList')}
-                   </button>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">{t('settings.llm.apiKey')}</label>
-                    <input 
-                      type="password" 
-                      value={tempApiKey}
-                      onChange={(e) => {
-                        const apiKey = e.target.value;
-                        setTempApiKey(apiKey);
-                        const updatedProviders = providers.map(p => p.id === editingProvider.id ? { ...p, apiKey } : p);
-                        updateLocalConfig('providers', updatedProviders);
-                        setEditingProvider(prev => ({ ...prev, apiKey }));
-                      }}
-                      className="w-full px-4 py-3 bg-accent rounded-xl border-none focus:ring-2 focus:ring-primary font-mono text-sm"
-                      placeholder="sk-..."
-                    />
-                  </div>
-
-                  {editingProvider.id.startsWith('custom-') && (
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">{t('settings.llm.apiFormat')}</label>
-                      <select 
-                        value={editingProvider.format || 'openai'}
-                        onChange={(e) => {
-                          const format = e.target.value;
-                          const updatedProviders = providers.map(p => p.id === editingProvider.id ? { ...p, format } : p);
-                          updateLocalConfig('providers', updatedProviders);
-                          setEditingProvider(prev => ({ ...prev, format }));
-                        }}
-                        className="w-full px-4 py-3 bg-accent rounded-xl border-none focus:ring-2 focus:ring-primary text-sm"
-                      >
-                        <option value="openai">OpenAI</option>
-                        <option value="claude">Claude</option>
-                        <option value="gemini">Google Gemini</option>
-                      </select>
-                    </div>
-                  )}
-
-                    {editingProvider.id === 'aliyun' && (
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('settings.llm.serverRegion')}</label>
-                        <div className="grid grid-cols-3 gap-2">
-                          {Object.entries(ALIYUN_REGIONS).map(([key, regionData]) => (
-                            <button
-                              key={key}
-                              type="button"
-                              onClick={() => {
-                                const region = key;
-                                const updatedProviders = providers.map(p => 
-                                  p.id === editingProvider.id ? { ...p, region, baseUrl: regionData.url } : p
-                                );
-                                updateLocalConfig('providers', updatedProviders);
-                                setEditingProvider(prev => ({ ...prev, region, baseUrl: regionData.url }));
-                              }}
-                              className={cn(
-                                "px-4 py-3 rounded-xl text-sm font-medium transition-all border",
-                                (editingProvider.region || 'china') === key
-                                  ? "bg-primary text-primary-foreground border-primary"
-                                  : "bg-accent hover:bg-accent/80 border-border"
-                              )}
-                            >
-                              {t(`settings.region.${key}`)}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">
-                        {editingProvider.id === 'aliyun' ? t('settings.llm.customEndpoint') : t('settings.llm.apiEndpoint')}
-                      </label>
-                    <input 
-                      type="text" 
-                      value={editingProvider.baseUrl}
-                      onChange={(e) => {
-                        const baseUrl = e.target.value;
-                        const updatedProviders = providers.map(p => p.id === editingProvider.id ? { ...p, baseUrl } : p);
-                        updateLocalConfig('providers', updatedProviders);
-                        setEditingProvider(prev => ({ ...prev, baseUrl }));
-                      }}
-                      className="w-full px-4 py-3 bg-accent rounded-xl border-none focus:ring-2 focus:ring-primary text-sm"
-                      placeholder={editingProvider.id === 'aliyun' ? t('settings.llm.customEndpointHint') : 'https://...'}
-                    />
-                    {editingProvider.id === 'aliyun' && (
-                      <p className="text-xs text-muted-foreground">
-                        {t('settings.llm.customEndpointHint')}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="pt-4 flex flex-col gap-3">
-                    <div className="flex gap-3">
-                      <button 
-                        onClick={handleFetchModels}
-                        disabled={isFetching || !tempApiKey}
-                        className="flex-1 py-3 bg-primary/10 text-primary font-medium rounded-xl hover:bg-primary/20 transition-colors text-sm flex items-center justify-center gap-2 disabled:opacity-50"
-                      >
-                        {isFetching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                        {t('settings.llm.fetchModels')}
-                      </button>
-                      <button 
-                        onClick={handleTestConnection}
-                        disabled={isTesting || !tempApiKey}
-                        className="flex-1 py-3 bg-accent font-medium rounded-xl hover:bg-accent/80 transition-colors text-sm flex items-center justify-center gap-2 disabled:opacity-50"
-                      >
-                        {isTesting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Activity className="w-4 h-4" />}
-                        {t('settings.llm.testConnection')}
-                      </button>
-                    </div>
-                    {testResult && (
-                      <div className={cn(
-                        "p-3 rounded-lg text-xs flex items-center gap-2",
-                        testResult.success ? "bg-green-500/10 text-green-500" : "bg-destructive/10 text-destructive"
-                      )}>
-                        {testResult.success ? <Check className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-                        {testResult.message}
-                      </div>
-                    )}
-                  </div>
-
-                  {editingProvider.models?.length > 0 && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-sm font-medium">{t('settings.llm.modelManagement')} ({editingProvider.models.length})</label>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            placeholder={t('settings.llm.searchModel')}
-                            value={modelSearchQuery}
-                            onChange={(e) => setModelSearchQuery(e.target.value)}
-                            className="px-3 py-1 text-xs bg-accent rounded-lg border-none focus:ring-1 focus:ring-primary"
-                          />
-
-                          <button
-                            onClick={() => setEditingModel({ 
-                              providerId: editingProvider.id,
-                              id: '',
-                              name: '',
-                              customId: '',
-                              selected: false,
-                              capabilities: { thinking: false, multimodal: false, tools: false },
-                              isNew: true
-                            })}
-                            className="px-3 py-1 text-xs bg-primary text-primary-foreground rounded-lg hover:opacity-90 flex items-center justify-center gap-1"
-                          >
-                            <Plus className="w-3 h-3" /> {t('settings.llm.newModel')}
-                          </button>
-                        </div>
-                      </div>
-                      <div className="border rounded-xl bg-accent/10">
-                        {(() => {
-                          const filteredModels = Array.isArray(editingProvider.models) 
-                            ? editingProvider.models.filter(m => {
-                                if (!m || !m.id) return false;
-                                if (!modelSearchQuery) return true;
-                                const query = modelSearchQuery.toLowerCase();
-                                return String(m.name || '').toLowerCase().includes(query) ||
-                                       String(m.id || '').toLowerCase().includes(query);
-                              })
-                            : [];
-                          
-                          if (filteredModels.length === 0) {
-                            return (
-                              <div className="p-8 text-center text-sm text-muted-foreground">
-                                {modelSearchQuery ? t('sidebar.noMatches') : t('settings.presets.noModels')}
-                              </div>
-                            );
-                          }
-                          
-                          return (
-                            <VirtualList
-                              items={filteredModels}
-                              itemHeight={50}
-                              scrollParent={contentScrollRef.current}
-                              containerHeight={400}
-                              overscan={3}
-                              className="p-1 custom-scrollbar"
-                              renderItem={(m) => (
-                                <div className="p-1.5 bg-card rounded-lg flex items-center justify-between group transition-all hover:bg-accent/50 h-full">
-                                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <input 
-                                      type="checkbox"
-                                      checked={m.selected === true}
-                                      onChange={() => {
-                                        const updatedProviders = providers.map(p => 
-                                          p.id === editingProvider.id 
-                                            ? { 
-                                                ...p, 
-                                                models: p.models.map(model => 
-                                                  model.id === m.id ? { ...model, selected: !model.selected } : model
-                                                ) 
-                                              } 
-                                            : p
-                                        );
-                                        updateLocalConfig('providers', updatedProviders);
-
-                                        setEditingProvider(prev => ({
-                                          ...prev,
-                                          models: prev.models.map(model => 
-                                            model.id === m.id 
-                                              ? { ...model, selected: !(model.selected === true) }
-                                              : model
-                                          )
-                                        }));
-                                      }}
-                                      className="w-4 h-4 rounded border-primary text-primary flex-shrink-0"
-                                    />
-                                    <div className="flex flex-col min-w-0 flex-1">
-                                      <div className="flex items-center gap-2">
-                                        <span className="text-xs font-bold truncate">{m.name || m.id}</span>
-                                      </div>
-                                      <div className="flex gap-1.5 mt-0.5">
-                                        <button 
-                                          onClick={() => {
-                                            const updatedProviders = providers.map(p => 
-                                              p.id === editingProvider.id 
-                                                ? { 
-                                                    ...p, 
-                                                    models: p.models.map(model => 
-                                                      model.id === m.id ? { ...model, capabilities: { ...model.capabilities, thinking: !model.capabilities?.thinking } } : model
-                                                    ) 
-                                                  } 
-                                                : p
-                                            );
-                                            updateLocalConfig('providers', updatedProviders);
-
-                                            setEditingProvider(prev => ({
-                                              ...prev,
-                                              models: prev.models.map(model => 
-                                                model.id === m.id 
-                                                  ? { ...model, capabilities: { ...model.capabilities, thinking: !model.capabilities?.thinking } }
-                                                  : model
-                                              )
-                                            }));
-                                          }}
-                                          className={cn("p-1 rounded transition-colors", m.capabilities?.thinking ? "text-orange-500 bg-orange-500/10" : "text-muted-foreground/20 bg-accent/30 grayscale")}
-                                          title={t('model.capabilities.thinking')}
-                                        >
-                                          <Brain className="w-3 h-3" />
-                                        </button>
-                                        <button 
-                                          onClick={() => {
-                                            const updatedProviders = providers.map(p => 
-                                              p.id === editingProvider.id 
-                                                ? { 
-                                                    ...p, 
-                                                    models: p.models.map(model => 
-                                                      model.id === m.id ? { ...model, capabilities: { ...model.capabilities, multimodal: !model.capabilities?.multimodal } } : model
-                                                    ) 
-                                                  } 
-                                                : p
-                                            );
-                                            updateLocalConfig('providers', updatedProviders);
-
-                                            setEditingProvider(prev => ({
-                                              ...prev,
-                                              models: prev.models.map(model => 
-                                                model.id === m.id 
-                                                  ? { ...model, capabilities: { ...model.capabilities, multimodal: !model.capabilities?.multimodal } }
-                                                  : model
-                                              )
-                                            }));
-                                          }}
-                                          className={cn("p-1 rounded transition-colors", m.capabilities?.multimodal ? "text-purple-500 bg-purple-500/10" : "text-muted-foreground/20 bg-accent/30 grayscale")}
-                                          title={t('model.capabilities.multimodal')}
-                                        >
-                                          <Camera className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button 
-                                          onClick={() => {
-                                            const updatedProviders = providers.map(p => 
-                                              p.id === editingProvider.id 
-                                                ? { 
-                                                    ...p, 
-                                                    models: p.models.map(model => 
-                                                      model.id === m.id ? { ...model, capabilities: { ...model.capabilities, imageGen: !model.capabilities?.imageGen } } : model
-                                                    ) 
-                                                  } 
-                                                : p
-                                            );
-                                            updateLocalConfig('providers', updatedProviders);
-
-                                            setEditingProvider(prev => ({
-                                              ...prev,
-                                              models: prev.models.map(model => 
-                                                model.id === m.id 
-                                                  ? { ...model, capabilities: { ...model.capabilities, imageGen: !model.capabilities?.imageGen } }
-                                                  : model
-                                              )
-                                            }));
-                                          }}
-                                          className={cn("p-1 rounded transition-colors", m.capabilities?.imageGen ? "text-blue-500 bg-blue-500/10" : "text-muted-foreground/20 bg-accent/30 grayscale")}
-                                          title={t('model.capabilities.imageGen')}
-                                        >
-                                          <ImageIcon className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button 
-                                          onClick={() => {
-                                            const updatedProviders = providers.map(p => 
-                                              p.id === editingProvider.id 
-                                                ? { 
-                                                    ...p, 
-                                                    models: p.models.map(model => 
-                                                      model.id === m.id ? { ...model, capabilities: { ...model.capabilities, tools: !model.capabilities?.tools } } : model
-                                                    ) 
-                                                  } 
-                                                : p
-                                            );
-                                            updateLocalConfig('providers', updatedProviders);
-
-                                            setEditingProvider(prev => ({
-                                              ...prev,
-                                              models: prev.models.map(model => 
-                                                model.id === m.id 
-                                                  ? { ...model, capabilities: { ...model.capabilities, tools: !model.capabilities?.tools } }
-                                                  : model
-                                              )
-                                            }));
-                                          }}
-                                          className={cn("p-1 rounded transition-colors", m.capabilities?.tools ? "text-green-500 bg-green-500/10" : "text-muted-foreground/20 bg-accent/30 grayscale")}
-                                          title={t('model.capabilities.tools')}
-                                        >
-                                          <Sparkles className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button
-                                      onClick={() => setEditingModel({ 
-                                        providerId: editingProvider.id,
-                                        ...m,
-                                        isNew: false
-                                      })}
-                                      className="p-1.5 hover:bg-primary/10 rounded transition-colors"
-                                      title={t('common.edit')}
-                                    >
-                                      <Edit2 className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        if (confirm(t('settings.llm.deleteModelConfirm', { name: m.name || m.id }))) {
-                                          const updatedProviders = providers.map(p => 
-                                            p.id === editingProvider.id 
-                                              ? { ...p, models: p.models.filter(model => model.id !== m.id) } 
-                                              : p
-                                          );
-                                          updateLocalConfig('providers', updatedProviders);
-
-                                          setEditingProvider(prev => ({
-                                            ...prev,
-                                            models: prev.models.filter(model => model.id !== m.id)
-                                          }));
-                                        }
-                                      }}
-                                      className="p-1.5 hover:bg-destructive/10 text-destructive rounded transition-colors"
-                                      title={t('common.delete')}
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            />
-                          );
-                        })()}
-                      </div>
-                      <p className="text-[10px] text-muted-foreground italic px-1">{t('settings.llm.selectToShow')}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <ProviderEditor
+                t={t}
+                providers={providers}
+                editingProvider={editingProvider}
+                setEditingProvider={setEditingProvider}
+                updateLocalConfig={updateLocalConfig}
+                tempApiKey={tempApiKey}
+                setTempApiKey={setTempApiKey}
+                setModelSearchQuery={setModelSearchQuery}
+                isFetching={isFetching}
+                handleFetchModels={handleFetchModels}
+                isTesting={isTesting}
+                handleTestConnection={handleTestConnection}
+                testResult={testResult}
+              >
+                {editingProvider.models?.length > 0 && (
+                  <ProviderModels
+                    t={t}
+                    providers={providers}
+                    editingProvider={editingProvider}
+                    setEditingProvider={setEditingProvider}
+                    updateLocalConfig={updateLocalConfig}
+                    modelSearchQuery={modelSearchQuery}
+                    setModelSearchQuery={setModelSearchQuery}
+                    setEditingModel={setEditingModel}
+                    contentScrollRef={contentScrollRef}
+                  />
+                )}
+              </ProviderEditor>
             )}
 
             {activeTab === 'search' && (
@@ -1344,155 +866,20 @@ const SettingsModal = ({ isOpen, onClose, initialTab = 'llm' }) => {
                       </div>
                    </div>
 
-                   <div className="flex items-center justify-between p-4 rounded-xl border bg-card">
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{t('settings.security.cloudSync')}</p>
-                      <p className="text-xs text-muted-foreground">{t('settings.security.cloudSyncHint')}</p>
-                      
-                      {cloudSync?.enabled && (
-                        <div className="mt-2 flex items-center gap-2 text-xs">
-                          {proxyStatus.isAvailable ? (
-                            <>
-                              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                              <span className="text-green-600 dark:text-green-400">
-                                {t('settings.security.syncServerOnline')}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <div className="w-2 h-2 bg-red-500 rounded-full" />
-                              <span className="text-red-600 dark:text-red-400">
-                                {t('settings.security.syncServerOffline')}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      )}
-                      
-                      {cloudSyncError && (
-                        <div className="mt-2 p-2 rounded bg-red-500/10 border border-red-500/20">
-                          <p className="text-xs text-red-600 dark:text-red-400">{cloudSyncError}</p>
-                        </div>
-                      )}
-                    </div>
-                    <Switch 
-                      checked={cloudSync?.enabled ?? false}
-                      onChange={async (e) => {
-                        const enabled = e.target.checked;
-                        setCloudSyncError(null);
-                        updateLocalConfig('cloudSync', { enabled });
-                        
-                        if (enabled) {
-                          syncService.checkProxyHealth().then(isHealthy => {
-                            setProxyStatus(syncService.getProxyStatus());
-                            if (!isHealthy) {
-                              setCloudSyncError(t('settings.security.syncServerNotAvailable'));
-                            }
-                          });
-                        }
-                      }}
-                      className="ml-4"
-                    />
-                  </div>
-                  
-                  {cloudSync?.enabled && (
-                    <div className="space-y-4 mt-4 p-4 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-800 animate-in slide-in-from-top-2">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <label className="text-sm font-medium">{t('settings.security.syncApiUrl')}</label>
-                          <button
-                            onClick={async () => {
-                              setIsTestingSync(true);
-                              setCloudSyncError(null);
-                              const success = await applyAllChanges();
-                              if (success) {
-                                const isHealthy = await syncService.checkProxyHealth(true); 
-                                setProxyStatus(syncService.getProxyStatus());
-                                if (!isHealthy) {
-                                  setCloudSyncError(t('settings.security.syncServerNotAvailable'));
-                                } else {
-                                  alert(t('settings.security.syncServerOnline'));
-                                }
-                              }
-                              setIsTestingSync(false);
-                            }}
-                            disabled={isTestingSync}
-                            className="text-xs text-primary hover:underline flex items-center gap-1"
-                          >
-                            {isTestingSync ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
-                            {t('settings.llm.testConnection')}
-                          </button>
-                        </div>
-                        <input 
-                          type="text" 
-                          value={cloudSync.apiUrl || ''}
-                          onChange={(e) => {
-                            updateLocalConfig('cloudSync', { apiUrl: e.target.value });
-                            if (cloudSyncError) setCloudSyncError(null);
-                          }}
-                          onBlur={(e) => {
-                            const cleanedUrl = e.target.value.trim().replace(/\/+$/, '');
-                            updateLocalConfig('cloudSync', { apiUrl: cleanedUrl });
-                          }}
-                          placeholder={`${window.location.origin}${getSyncApiUrl()}`}
-                          className="w-full px-4 py-2 bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-primary text-sm"
-                        />
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {t('settings.security.syncApiUrlHint')}
-                        </p>
-                      </div>
-
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <label className="text-sm font-medium">{t('settings.security.syncImages')}</label>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            {t('settings.security.syncImagesHint')}
-                          </p>
-                        </div>
-                        <Switch
-                          checked={cloudSync.syncImages ?? false}
-                          onChange={(e) => {
-                            if (!e.target.checked) {
-                              if (confirm(t('settings.security.syncImagesOffConfirm'))) {
-                                updateLocalConfig('cloudSync', { syncImages: false });
-                              }
-                            } else {
-                              updateLocalConfig('cloudSync', { syncImages: true });
-                            }
-                          }}
-                          className="ml-4"
-                        />
-                      </div>
-
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <label className="text-sm font-medium">{t('settings.security.autoSync')}</label>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            {t('settings.security.autoSyncHint')}
-                          </p>
-                        </div>
-                        <Switch
-                          checked={cloudSync.autoSync ?? true}
-                          onChange={(e) => updateLocalConfig('cloudSync', { autoSync: e.target.checked })}
-                          className="ml-4"
-                        />
-                      </div>
-
-                      <SyncStatusIndicator />
-
-                      <button
-                        onClick={handleManualSync}
-                        disabled={storeCloudSync?.syncStatus === 'syncing' || !cloudSync?.enabled}
-                        className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm font-medium transition-colors"
-                      >
-                        <RefreshCw className={cn(
-                          "w-4 h-4",
-                          storeCloudSync?.syncStatus === 'syncing' && "animate-spin"
-                        )} />
-                        {t('settings.security.syncNow')}
-                      </button>
-                    </div>
-                  )}
+                   <CloudSyncSettings
+                     t={t}
+                     cloudSync={cloudSync}
+                     storeCloudSync={storeCloudSync}
+                     updateLocalConfig={updateLocalConfig}
+                     applyAllChanges={applyAllChanges}
+                     handleManualSync={handleManualSync}
+                     proxyStatus={proxyStatus}
+                     setProxyStatus={setProxyStatus}
+                     isTestingSync={isTestingSync}
+                     setIsTestingSync={setIsTestingSync}
+                     cloudSyncError={cloudSyncError}
+                     setCloudSyncError={setCloudSyncError}
+                   />
                    
                    <div className="space-y-2">
                     <label className="text-sm font-medium">{t('settings.security.persistence')}</label>
@@ -1670,263 +1057,12 @@ const SettingsModal = ({ isOpen, onClose, initialTab = 'llm' }) => {
             )}
 
             {activeTab === 'conversation' && (
-              <div className="space-y-8 animate-in fade-in">
-                <div className="space-y-6">
-                  <h3 className="text-lg font-semibold border-b pb-2">{t('settings.conversation.newConversationPresets')}</h3>
-                  
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">{t('settings.conversation.prompt')}</label>
-                    <textarea
-                      value={conversationPresets.systemPrompt}
-                      onChange={(e) => updateLocalConfig('conversationPresets', { systemPrompt: e.target.value })}
-                      placeholder={t('settings.conversation.promptPlaceholder')}
-                      className="w-full px-4 py-3 bg-accent/50 rounded-xl border border-border/50 focus:ring-2 focus:ring-primary focus:border-primary text-sm min-h-[100px] resize-none"
-                    />
-                    <button
-                      onClick={() => updateLocalConfig('conversationPresets', {
-                        systemPrompt: '',
-                        contextLimit: null,
-                        temperature: null,
-                        topP: null,
-                        topK: null,
-                        frequencyPenalty: null,
-                        presencePenalty: null,
-                        maxTokens: null,
-                        stream: true
-                      })}
-                      className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      {t('settings.conversation.resetToDefault')}
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm font-medium">{t('settings.conversation.contextLimit')}</label>
-                      <Info className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="range"
-                        min="0"
-                        max="65"
-                        step="1"
-                        value={conversationPresets.contextLimit ?? 65}
-                        onChange={(e) => {
-                          const numValue = parseInt(e.target.value);
-                          updateLocalConfig('conversationPresets', { contextLimit: numValue === 65 ? null : numValue });
-                        }}
-                        className="flex-1 h-2 bg-accent/50 rounded-lg appearance-none cursor-pointer accent-primary"
-                      />
-                      <span className="text-sm font-medium min-w-[60px] text-right">
-                        {conversationPresets.contextLimit === null ? t('settings.conversation.unlimited') : conversationPresets.contextLimit}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t('settings.conversation.contextLimitHint')}</p>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm font-medium">{t('settings.conversation.temperature')}</label>
-                      <Info className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="range"
-                        min="-0.1"
-                        max="2"
-                        step="0.1"
-                        value={conversationPresets.temperature ?? -0.1}
-                        onChange={(e) => {
-                          const numValue = parseFloat(e.target.value);
-                          updateLocalConfig('conversationPresets', { temperature: numValue < 0 ? null : numValue });
-                        }}
-                        className="flex-1 h-2 bg-accent/50 rounded-lg appearance-none cursor-pointer accent-primary"
-                      />
-                      <span className="text-sm font-medium min-w-[60px] text-right">
-                        {conversationPresets.temperature === null ? t('settings.conversation.notSet') : conversationPresets.temperature.toFixed(1)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm font-medium">{t('settings.conversation.topP')}</label>
-                      <Info className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="range"
-                        min="-0.05"
-                        max="1"
-                        step="0.05"
-                        value={conversationPresets.topP ?? -0.05}
-                        onChange={(e) => {
-                          const numValue = parseFloat(e.target.value);
-                          updateLocalConfig('conversationPresets', { topP: numValue < 0 ? null : numValue });
-                        }}
-                        className="flex-1 h-2 bg-accent/50 rounded-lg appearance-none cursor-pointer accent-primary"
-                      />
-                      <span className="text-sm font-medium min-w-[60px] text-right">
-                        {conversationPresets.topP === null ? t('settings.conversation.notSet') : conversationPresets.topP.toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between py-3">
-                    <label className="text-sm font-medium">{t('settings.conversation.streaming')}</label>
-                    <Switch
-                      checked={conversationPresets.stream}
-                      onChange={(e) => updateLocalConfig('conversationPresets', { stream: e.target.checked })}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-6">
-                  <h3 className="text-lg font-semibold border-b pb-2">{t('settings.conversation.conversationSettings')}</h3>
-                  
-                  <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">{t('settings.conversation.display')}</h4>
-                    
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.showWordCount')}</label>
-                      <Switch
-                        checked={conversationSettings.display.showWordCount}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { display: { ...conversationSettings.display, showWordCount: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.showTokenCount')}</label>
-                      <Switch
-                        checked={conversationSettings.display.showTokenCount}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { display: { ...conversationSettings.display, showTokenCount: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.showModelName')}</label>
-                      <Switch
-                        checked={conversationSettings.display.showModelName}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { display: { ...conversationSettings.display, showModelName: e.target.checked } })}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">{t('settings.conversation.features')}</h4>
-                    
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.autoCollapseCode')}</label>
-                      <Switch
-                        checked={conversationSettings.features.autoCollapseCode}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, autoCollapseCode: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.autoGenerateTitle')}</label>
-                      <Switch
-                        checked={conversationSettings.features.autoGenerateTitle}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, autoGenerateTitle: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.spellCheck')}</label>
-                      <Switch
-                        checked={conversationSettings.features.spellCheck}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, spellCheck: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.markdownRender')}</label>
-                      <Switch
-                        checked={conversationSettings.features.markdownRender}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, markdownRender: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <div className="space-y-0.5">
-                        <label className="text-sm">{t('settings.conversation.latexRender')}</label>
-                      </div>
-                      <Switch
-                        checked={conversationSettings.features.latexRender}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, latexRender: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <label className="text-sm">{t('settings.conversation.mermaidRender')}</label>
-                      <Switch
-                        checked={conversationSettings.features.mermaidRender}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, mermaidRender: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <div className="space-y-0.5">
-                        <label className="text-sm">{t('settings.conversation.autoPreviewArtifacts')}</label>
-                        <p className="text-xs text-muted-foreground">{t('settings.conversation.autoPreviewHint')}</p>
-                      </div>
-                      <Switch
-                        checked={conversationSettings.features.autoPreviewArtifacts}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, autoPreviewArtifacts: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <div className="space-y-0.5">
-                        <label className="text-sm">{t('settings.conversation.pasteAsFile')}</label>
-                        <p className="text-xs text-muted-foreground">{t('settings.conversation.pasteAsFileHint')}</p>
-                      </div>
-                      <Switch
-                        checked={conversationSettings.features.pasteAsFile}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { features: { ...conversationSettings.features, pasteAsFile: e.target.checked } })}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="text-sm font-semibold mb-3">{t('compression.autoCompression')}</h4>
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">{t('compression.autoCompression')}</p>
-                        <p className="text-xs text-muted-foreground">{t('compression.autoCompressionHint')}</p>
-                      </div>
-                      <Switch
-                        checked={conversationSettings.compression.autoCompress}
-                        onChange={(e) => updateLocalConfig('conversationSettings', { compression: { ...conversationSettings.compression, autoCompress: e.target.checked } })}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">{t('compression.autoCompressionThreshold')}</label>
-                      <p className="text-xs text-muted-foreground mb-2">{t('compression.autoCompressionThresholdHint')}</p>
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="range"
-                          min="10"
-                          max="200"
-                          step="10"
-                          value={conversationSettings.compression.autoCompressThreshold}
-                          onChange={(e) => updateLocalConfig('conversationSettings', { compression: { ...conversationSettings.compression, autoCompressThreshold: parseInt(e.target.value) } })}
-                          className="flex-1 h-2 bg-accent rounded-lg appearance-none cursor-pointer"
-                          style={{
-                            background: `linear-gradient(to right, hsl(var(--primary)) 0%, hsl(var(--primary)) ${((conversationSettings.compression.autoCompressThreshold - 10) / 190) * 100}%, hsl(var(--accent)) ${((conversationSettings.compression.autoCompressThreshold - 10) / 190) * 100}%, hsl(var(--accent)) 100%)`
-                          }}
-                        />
-                        <span className="text-sm font-mono min-w-[80px] text-right">{conversationSettings.compression.autoCompressThreshold} {t('compression.messages')}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <ConversationSettings
+                t={t}
+                conversationPresets={conversationPresets}
+                conversationSettings={conversationSettings}
+                updateLocalConfig={updateLocalConfig}
+              />
             )}
           </div>
         </div>
@@ -1954,263 +1090,14 @@ const SettingsModal = ({ isOpen, onClose, initialTab = 'llm' }) => {
       </div>
 
       {editingModel && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl border p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-lg font-bold">{editingModel.isNew ? t('settings.llm.newModel') : t('settings.llm.editModel')}</h3>
-              <button onClick={() => setEditingModel(null)} className="p-1 hover:bg-accent rounded-full">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">{t('model.modelId')}</label>
-                <input
-                  type="text"
-                  value={editingModel.id}
-                  onChange={(e) => {
-                    const newId = e.target.value;
-                    setEditingModel(prev => {
-                      const shouldInferName = prev.isNew && (!prev.name || prev.name === inferModelDisplayName(prev.id, prev.providerId));
-                      const inferredName = shouldInferName ? inferModelDisplayName(newId, prev.providerId) : prev.name;
-                      
-                      return {
-                        ...prev,
-                        id: newId,
-                        name: inferredName || prev.name
-                      };
-                    });
-                  }}
-                  placeholder={t('model.modelIdPlaceholder')}
-                  className="w-full px-3 py-2 bg-accent rounded-lg border-none focus:ring-2 focus:ring-primary text-sm font-mono"
-                  disabled={!editingModel.isNew}
-                />
-                <p className="text-[10px] text-muted-foreground px-1">{t('model.modelIdHint')}</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">{t('model.displayName')}</label>
-                <div className="relative flex gap-2">
-                  <input
-                    type="text"
-                    value={editingModel.name}
-                    onChange={(e) => setEditingModel(prev => ({ ...prev, name: e.target.value }))}
-                    placeholder={t('model.displayNamePlaceholder')}
-                    className="flex-1 px-3 py-2 bg-accent rounded-lg border-none focus:ring-2 focus:ring-primary text-sm"
-                  />
-                  {!editingModel.isNew && editingModel.id && (
-                    <button
-                      onClick={() => {
-                        const inferredName = inferModelDisplayName(editingModel.id, editingModel.providerId);
-                        if (inferredName) {
-                          setEditingModel(prev => ({ ...prev, name: inferredName }));
-                        }
-                      }}
-                      className="px-3 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors flex items-center justify-center"
-                      title={t('model.autoInferHint')}
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <p className="text-[10px] text-muted-foreground px-1">{t('model.displayNameHint')}</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">{t('model.capabilities.title')}</label>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setEditingModel(prev => ({
-                      ...prev,
-                      capabilities: { ...prev.capabilities, thinking: !prev.capabilities?.thinking }
-                    }))}
-                    className={cn(
-                      "flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5",
-                      editingModel.capabilities?.thinking
-                        ? "bg-orange-500/10 text-orange-500 ring-1 ring-orange-500/20 shadow-sm shadow-orange-500/10"
-                        : "bg-accent/30 text-muted-foreground/30 grayscale"
-                    )}
-                  >
-                    <Brain className="w-3.5 h-3.5" /> {t('model.capabilities.thinking')}
-                  </button>
-                  <button
-                    onClick={() => setEditingModel(prev => ({
-                      ...prev,
-                      capabilities: { ...prev.capabilities, multimodal: !prev.capabilities?.multimodal }
-                    }))}
-                    className={cn(
-                      "flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5",
-                      editingModel.capabilities?.multimodal
-                        ? "bg-purple-500/10 text-purple-500 ring-1 ring-purple-500/20 shadow-sm shadow-purple-500/10"
-                        : "bg-accent/30 text-muted-foreground/30 grayscale"
-                    )}
-                  >
-                    <Camera className="w-3.5 h-3.5" /> {t('model.capabilities.multimodal')}
-                  </button>
-                  <button
-                    onClick={() => setEditingModel(prev => ({
-                      ...prev,
-                      capabilities: { ...prev.capabilities, imageGen: !prev.capabilities?.imageGen }
-                    }))}
-                    className={cn(
-                      "flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5",
-                      editingModel.capabilities?.imageGen
-                        ? "bg-blue-500/10 text-blue-500 ring-1 ring-blue-500/20 shadow-sm shadow-blue-500/10"
-                        : "bg-accent/30 text-muted-foreground/30 grayscale"
-                    )}
-                  >
-                    <ImageIcon className="w-3.5 h-3.5" /> {t('model.capabilities.imageGen')}
-                  </button>
-                  <button
-                    onClick={() => setEditingModel(prev => ({
-                      ...prev,
-                      capabilities: { ...prev.capabilities, tools: !prev.capabilities?.tools }
-                    }))}
-                    className={cn(
-                      "flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5",
-                      editingModel.capabilities?.tools
-                        ? "bg-green-500/10 text-green-500 ring-1 ring-green-500/20 shadow-sm shadow-green-500/10"
-                        : "bg-accent/30 text-muted-foreground/30 grayscale"
-                    )}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" /> {t('model.capabilities.tools')}
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">{t('model.contextWindow')}</label>
-                  <input
-                    type="text"
-                    value={formatNumberWithCommas(editingModel.contextWindow)}
-                    onChange={(e) => {
-                      const value = parseFormattedNumber(e.target.value);
-                      setEditingModel(prev => ({ ...prev, contextWindow: value }));
-                    }}
-                    placeholder={t('model.defaultUnlimited')}
-                    className="w-full px-3 py-2 bg-accent rounded-lg border-none focus:ring-2 focus:ring-primary text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">{t('model.maxOutput')}</label>
-                  <input
-                    type="text"
-                    value={formatNumberWithCommas(editingModel.maxTokens)}
-                    onChange={(e) => {
-                      const value = parseFormattedNumber(e.target.value);
-                      setEditingModel(prev => ({ ...prev, maxTokens: value }));
-                    }}
-                    placeholder={t('model.defaultUnlimited')}
-                    className="w-full px-3 py-2 bg-accent rounded-lg border-none focus:ring-2 focus:ring-primary text-sm"
-                  />
-                </div>
-              </div>
-
-              {editingModel.capabilities?.thinking && (
-                <div className="space-y-1.5 animate-in slide-in-from-top-2">
-                  <label className="text-sm font-medium">{t('model.maxThinking')}</label>
-                  <input
-                    type="text"
-                    value={formatNumberWithCommas(editingModel.maxThinkingTokens)}
-                    onChange={(e) => {
-                      const value = parseFormattedNumber(e.target.value);
-                      setEditingModel(prev => ({ ...prev, maxThinkingTokens: value }));
-                    }}
-                    placeholder={t('model.defaultUnlimited')}
-                    className="w-full px-3 py-2 bg-accent rounded-lg border-none focus:ring-2 focus:ring-primary text-sm"
-                  />
-                  <p className="text-[10px] text-muted-foreground px-1">{t('model.maxThinkingHint')}</p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-3 pt-2">
-              <button
-                onClick={() => setEditingModel(null)}
-                className="flex-1 px-4 py-2 rounded-lg text-sm font-medium hover:bg-accent transition-colors"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={() => {
-                  if (!editingModel.id || !editingModel.name) {
-                    alert(t('model.fillRequired'));
-                    return;
-                  }
-
-                  if (editingModel.isNew) {
-                    const provider = providers.find(p => p.id === editingModel.providerId);
-                    if (provider?.models?.some(m => m.id === editingModel.id)) {
-                      alert(t('model.idExists'));
-                      return;
-                    }
-
-                    const newModel = {
-                      id: editingModel.id,
-                      name: editingModel.name,
-                      selected: false,
-                      capabilities: editingModel.capabilities,
-                      contextWindow: editingModel.contextWindow,
-                      maxTokens: editingModel.maxTokens,
-                      maxThinkingTokens: editingModel.maxThinkingTokens
-                    };
-                    
-                    const updatedProviders = providers.map(p => 
-                      p.id === editingModel.providerId 
-                        ? { ...p, models: [...(p.models || []), newModel] } 
-                        : p
-                    );
-                    updateLocalConfig('providers', updatedProviders);
-                    
-                    setEditingProvider(prev => ({
-                      ...prev,
-                      models: [...(prev.models || []), newModel]
-                    }));
-                  } else {
-                    const updatedProviders = providers.map(p => 
-                      p.id === editingModel.providerId 
-                        ? { 
-                            ...p, 
-                            models: p.models.map(m => m.id === editingModel.id ? {
-                              ...m,
-                              name: editingModel.name,
-                              capabilities: editingModel.capabilities,
-                              contextWindow: editingModel.contextWindow,
-                              maxTokens: editingModel.maxTokens,
-                              maxThinkingTokens: editingModel.maxThinkingTokens
-                            } : m) 
-                          } 
-                        : p
-                    );
-                    updateLocalConfig('providers', updatedProviders);
-
-                    setEditingProvider(prev => ({
-                      ...prev,
-                      models: prev.models.map(m => 
-                        m.id === editingModel.id 
-                          ? { 
-                              ...m, 
-                              name: editingModel.name, 
-                              capabilities: editingModel.capabilities,
-                              contextWindow: editingModel.contextWindow,
-                              maxTokens: editingModel.maxTokens,
-                              maxThinkingTokens: editingModel.maxThinkingTokens
-                            }
-                          : m
-                      )
-                    }));
-                  }
-                  setEditingModel(null);
-                }}
-                className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
-              >
-                {editingModel.isNew ? t('common.create') : t('common.save')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ModelEditor
+          t={t}
+          providers={providers}
+          setEditingProvider={setEditingProvider}
+          editingModel={editingModel}
+          setEditingModel={setEditingModel}
+          updateLocalConfig={updateLocalConfig}
+        />
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 /**
- * Tailwind CSS Mn‡ö
+ * Tailwind CSS é…ç½®
  */
 
 /** @type {import('tailwindcss').Config} */

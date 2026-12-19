@@ -2,7 +2,9 @@
  * 日志脱敏规则完善 — Prove-It 测试
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { sanitizeLog as sanitize_NEW } from '../services/logger';
+vi.mock('../db', () => ({ db: {} }));
 
 const P = (s) => s; // passthrough helper
 
@@ -12,16 +14,6 @@ function sanitize_OLD(content) {
     /(sk-proj-|sk-|key-|api_key=|Authorization:|Bearer\s)[a-zA-Z0-9_\-\.]{10,}/gi,
     '$1[REDACTED]'
   );
-}
-
-// 修复后的脱敏
-function sanitize_NEW(content) {
-  return content
-    .replace(/(sk-(?:proj-|ant-api)?)[a-zA-Z0-9_-]{10,}/gi, '$1[REDACTED]')
-    .replace(/(AIzaSy)[a-zA-Z0-9_-]{10,}/gi, '$1[REDACTED]')
-    .replace(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi, '[AZURE_KEY_REDACTED]')
-    .replace(/(Bearer\s+|Authorization:\s*)[a-zA-Z0-9_\-\.\+]{10,}/gi, '$1[REDACTED]')
-    .replace(/(api[_-]?key[=:]\s*)[a-zA-Z0-9_\-\.]{8,}/gi, '$1[REDACTED]');
 }
 
 describe('日志脱敏规则', () => {
@@ -107,4 +99,11 @@ describe('日志脱敏规则', () => {
       }
     });
   });
+});
+
+it('redacts a nested value with spaces, Basic credentials and URL parameters', () => {
+  const input = JSON.stringify({ user: { api_key: 'example value', token: 'abc' }, id: 12 });
+  expect(JSON.parse(sanitize_NEW(input))).toEqual({ user: { api_key: '[REDACTED]', token: '[REDACTED]' }, id: 12 });
+  expect(sanitize_NEW('Authorization: Basic dGVzdA==')).toBe('Authorization: Basic [REDACTED]');
+  expect(sanitize_NEW('?access_token=val%2F123&limit=2')).toBe('?access_token=[REDACTED]&limit=2');
 });

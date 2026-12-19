@@ -5,18 +5,8 @@
  */
 
 import { logger } from './logger';
-import * as pdfjsLib from 'pdfjs-dist';
+import { openPdf } from './pdfWorker';
 import { useI18nStore } from '../i18n';
-
-/**
- * PDF Worker CDN 容灾列表
- */
-const PDF_WORKER_CDNS = [
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
-  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
-  'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
-  'https://s4.zstatic.net/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-];
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
@@ -72,23 +62,6 @@ export const SUPPORTED_TYPES = {
 };
 
 /**
- * 初始化 PDF 解析运行时
- */
-const initPdfWorker = async () => {
-  if (pdfjsLib.GlobalWorkerOptions.workerSrc) return;
-
-  try {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-      'pdfjs-dist/build/pdf.worker.min.js',
-      import.meta.url
-    ).href;
-  } catch (e) {
-    logger.warn('DocumentParser', 'Failed to load local PDF worker, setting initial fallback', e);
-    pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_CDNS[0];
-  }
-};
-
-/**
  * 文件解析预校验
  * @param {File} file - 待校验的文件对象
  * @returns {string} 文件类型标识
@@ -138,63 +111,29 @@ export function getFileType(file) {
  * @returns {Promise<object>} 解析结果
  */
 async function parsePDF(file) {
-  await initPdfWorker();
-  
-  const arrayBuffer = await file.arrayBuffer();
-  
-  let pdf = null;
-  let lastError = null;
-  
+  const task = openPdf(await file.arrayBuffer());
   try {
-    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false });
-    pdf = await loadingTask.promise;
-  } catch (error) {
-    logger.warn('DocumentParser', 'PDF parsing failed with current worker, trying fallback CDNs', error);
-    lastError = error;
-    
-    for (const cdnUrl of PDF_WORKER_CDNS) {
-      if (pdfjsLib.GlobalWorkerOptions.workerSrc === cdnUrl) continue;
-      
-      try {
-        logger.info('DocumentParser', 'Switching PDF worker to:', cdnUrl);
-        pdfjsLib.GlobalWorkerOptions.workerSrc = cdnUrl;
-        
-        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false });
-        pdf = await loadingTask.promise;
-        
-        lastError = null;
-        break; 
-      } catch (retryError) {
-        logger.warn('DocumentParser', `PDF parsing failed with CDN ${cdnUrl}`, retryError);
-        lastError = retryError;
+    const pdf = await task.promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const { items } = await page.getTextContent();
+      pages.push(`--- Page ${i} ---\n${items.map(item => item.str).join(' ')}\n\n`);
+      page.cleanup();
+    }
+    return {
+      text: pages.join(''),
+      metadata: {
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: 'PDF',
+        pages: pdf.numPages,
+        lastModified: file.lastModified
       }
-    }
+    };
+  } finally {
+    await task.destroy();
   }
-
-  if (!pdf) {
-    throw lastError || new Error('PDF parsing failed after trying all strategies');
-  }
-  
-  let fullText = '';
-  const totalPages = pdf.numPages;
-  
-  for (let i = 1; i <= totalPages; i++) {
-    const page = await pdf.getPage(i);
-    const textContent = await page.getTextContent();
-    const pageText = textContent.items.map(item => item.str).join(' ');
-    fullText += `--- Page ${i} ---\n${pageText}\n\n`;
-  }
-
-  return {
-    text: fullText,
-    metadata: {
-      fileName: file.name,
-      fileSize: file.size,
-      fileType: 'PDF',
-      pages: totalPages,
-      lastModified: file.lastModified
-    }
-  };
 }
 
 /**

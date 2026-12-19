@@ -48,7 +48,7 @@
 ## 🚀 快速开始
 
 ### 环境要求
-- Node.js >= 18.0
+- Node.js >= 22.13（推荐 Node.js 24）
 - npm >= 9.0
 
 ### 本地开发
@@ -59,7 +59,7 @@ git clone https://github.com/uxudjs/AiPiBox.git
 cd AiPiBox
 
 # 安装依赖
-npm install
+npm ci
 
 # 一键启动（本地代理服务器 + 前端服务器）
 npm run dev:full
@@ -86,7 +86,7 @@ AiPiBox 唯一支持的生产部署方式为 Cloudflare Pages。**为确保功�
    - **Variable name**: `SYNC_DATA`
    - **KV namespace**: 选择您创建的 KV 命名空间。
 3. **环境变量**：在同一设置页面的 "Environment variables" 中添加 `AUTH_SECRET` 和 `PROXY_RATE_LIMIT`。
-4. **部署**：执行 `npm run deploy:cf` 或将 Git 仓库关联到 Cloudflare Pages。
+4. **部署**：执行 `npm run deploy` 或将 Git 仓库关联到 Cloudflare Pages。
 
 ## 🛠️ 技术栈
 

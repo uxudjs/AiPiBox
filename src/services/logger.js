@@ -8,6 +8,17 @@ import { db } from '../db';
 const LOG_LIMIT = 500;
 const ROTATION_THRESHOLD = 500;
 
+// Redact quoted JSON values (including spaces), headers and URL parameters.
+export function sanitizeLog(content) {
+  return content
+    .replace(/("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|authorization|secret)"\s*:\s*)"(?:[^"\\]|\\.)*"/gi, '$1"[REDACTED]"')
+    .replace(/(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret)\s*[=:]\s*)[^&\s,;]+/gi, '$1[REDACTED]')
+    .replace(/(\bAuthorization:\s*(?:(?:Basic|Bearer)\s+)?|\bBearer\s+)[^\s"',;]+/gi, '$1[REDACTED]')
+    .replace(/(sk-(?:proj-|ant-api)?)[a-zA-Z0-9_-]{10,}/gi, '$1[REDACTED]')
+    .replace(/(AIzaSy)[a-zA-Z0-9_-]{10,}/gi, '$1[REDACTED]')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '[AZURE_KEY_REDACTED]');
+}
+
 class LoggerService {
   constructor() {
     this.queue = [];
@@ -88,16 +99,11 @@ class LoggerService {
     const cleanArgs = args.map(arg => this.formatContent(arg));
     const content = this.stripEmojis(cleanArgs.join(' '));
 
-    const sanitizedContent = content
-      .replace(/(sk-(?:proj-|ant-api)?)[a-zA-Z0-9_-]{10,}/gi, '$1[REDACTED]')
-      .replace(/(AIzaSy)[a-zA-Z0-9_-]{10,}/gi, '$1[REDACTED]')
-      .replace(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi, '[AZURE_KEY_REDACTED]')
-      .replace(/(Bearer\s+|Authorization:\s*)[a-zA-Z0-9_\-\.\+]{10,}/gi, '$1[REDACTED]')
-      .replace(/(api[_-]?key[=:]\s*)[a-zA-Z0-9_\-\.]{8,}/gi, '$1[REDACTED]');
+    const sanitizedContent = sanitizeLog(content);
 
     const logEntry = {
       level,
-      module,
+      module: sanitizeLog(String(module)),
       content: sanitizedContent,
       timestamp
     };
@@ -150,7 +156,7 @@ class LoggerService {
    */
   async export() {
       const logs = await db.system_logs.orderBy('timestamp').reverse().toArray();
-      const blob = new Blob([JSON.stringify(logs, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(logs.map(row => ({ ...row, module: sanitizeLog(String(row.module)), content: sanitizeLog(String(row.content)) })), null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
